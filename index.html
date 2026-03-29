@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoTrack Pro</title>
+    <!-- Шрифт и иконки -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --primary: #00b894;
+            --secondary: #0984e3;
+            --bg-gradient: linear-gradient(135deg, #00b894 0%, #0984e3 100%);
+            --glass: rgba(255, 255, 255, 0.95);
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            color: var(--text);
+        }
+
+        /* Контейнер приложения */
+        .app-container {
+            background: var(--glass);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        /* Экраны (Вход / Регистрация / Приложение) */
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        .screen.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 { text-align: center; color: var(--secondary); margin-bottom: 1.5rem; }
+        
+        /* Формы */
+        .input-group { margin-bottom: 1rem; }
+        label { font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #dfe6e9;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-family: inherit;
+            transition: 0.3s;
+        }
+        input:focus { border-color: var(--primary); outline: none; }
+
+        /* Кнопки */
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,184,148,0.4); }
+        .btn-outline { background: transparent; border: 2px solid var(--secondary); color: var(--secondary); }
+        .btn-danger { background: #ff7675; margin-top: 20px; }
+
+        .switch-text { text-align: center; margin-top: 15px; font-size: 0.9rem; }
+        .switch-text a { color: var(--secondary); cursor: pointer; text-decoration: underline; }
+
+        /* Результаты */
+        .result-card {
+            background: #f1f2f6;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .co2-value { font-size: 2rem; font-weight: bold; color: var(--secondary); }
+        
+        /* История */
+        .history-list {
+            margin-top: 20px;
+            max-height: 150px;
+            overflow-y: auto;
+            border-top: 1px solid #ddd;
+        }
+        .history-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- ЭКРАН 1: ВХОД -->
+    <div id="loginScreen" class="screen active">
+        <h2>🌱 EcoTrack Вход</h2>
+        <div class="input-group">
+            <label>Email</label>
+            <input type="email" id="loginEmail" placeholder="name@example.com">
+        </div>
+        <div class="input-group">
+            <label>Пароль</label>
+            <input type="password" id="loginPass" placeholder="••••••">
+        </div>
+        <button class="btn" onclick="login()">Войти</button>
+        <div class="switch-text">
+            Нет аккаунта? <a onclick="showScreen('registerScreen')">Зарегистрироваться</a>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: РЕГИСТРАЦИЯ -->
+    <div id="registerScreen" class="screen">
+        <h2>🚀 Регистрация</h2>
+        <div class="input-group">
+            <label>Email</label>
+            <input type="email" id="regEmail" placeholder="name@example.com">
+        </div>
+        <div class="input-group">
+            <label>Пароль</label>
+            <input type="password" id="regPass" placeholder="Придумайте пароль">
+        </div>
+        <button class="btn" onclick="register()">Создать аккаунт</button>
+        <div class="switch-text">
+            Уже есть аккаунт? <a onclick="showScreen('loginScreen')">Войти</a>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: КАЛЬКУЛЯТОР (Главный) -->
+    <div id="appScreen" class="screen">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Калькулятор</h2>
+            <span id="userEmailDisplay" style="font-size:0.8rem; color:#666;"></span>
+        </div>
+
+        <div class="input-group">
+            <label>🚗 Транспорт (км/мес)</label>
+            <input type="number" id="transport" placeholder="500">
+        </div>
+        <div class="input-group">
+            <label>💡 Электричество (кВт/мес)</label>
+            <input type="number" id="electricity" placeholder="150">
+        </div>
+        <div class="input-group">
+            <label>🍔 Питание</label>
+            <select id="food">
+                <option value="1000">Вегетарианец</option>
+                <option value="2000">Обычное</option>
+                <option value="3500">Много мяса</option>
+            </select>
+        </div>
+
+        <button class="btn" onclick="calculateAndSave()">Рассчитать и Сохранить</button>
+
+        <div id="resultArea" style="display:none;">
+            <div class="result-card">
+                <div>Ваш след за год:</div>
+                <div class="co2-value"><span id="totalCo2">0</span> кг</div>
+                <div id="levelBadge" style="margin-top:5px; font-weight:bold;"></div>
+            </div>
+            <canvas id="myChart" style="max-height: 200px; margin-top:15px;"></canvas>
+        </div>
+
+        <h3>📜 История расчетов</h3>
+        <div id="historyList" class="history-list">
+            <!-- Сюда загрузится история -->
+            <div style="text-align:center; color:#999;">Загрузка...</div>
+        </div>
+
+        <button class="btn btn-danger" onclick="logout()">Выйти из аккаунта</button>
+    </div>
+
+</div>
+
+<!-- FIREBASE SDK -->
+<script type="module">
+    // Импорт функций Firebase
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, where, getDocs, orderBy } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+
+    // ⚠️ ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ КОНСОЛИ FIREBASE
+    const firebaseConfig = {
+        apiKey: "ВАШ_API_KEY",
+        authDomain: "ВАШ_PROJECT_ID.firebaseapp.com",
+        projectId: "ВАШ_PROJECT_ID",
+        storageBucket: "ВАШ_PROJECT_ID.appspot.com",
+        messagingSenderId: "ЦИФРЫ",
+        appId: "ЦИФРЫ"
+    };
+
+    // Инициализация
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let chartInstance = null;
+
+    // --- ЛОГИКА АВТОРИЗАЦИИ ---
+
+    window.register = async () => {
+        const email = document.getElementById('regEmail').value;
+        const pass = document.getElementById('regPass').value;
+        try {
+            await createUserWithEmailAndPassword(auth, email, pass);
+            alert("Аккаунт создан!");
+        } catch (error) {
+            alert("Ошибка: " + error.message);
+        }
+    };
+
+    window.login = async () => {
+        const email = document.getElementById('loginEmail').value;
+        const pass = document.getElementById('loginPass').value;
+        try {
+            await signInWithEmailAndPassword(auth, email, pass);
+        } catch (error) {
+            alert("Ошибка входа: " + error.message);
+        }
+    };
+
+    window.logout = () => {
+        signOut(auth);
+        document.getElementById('resultArea').style.display = 'none';
+    };
+
+    // Слушатель состояния (вошел пользователь или нет)
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            currentUser = user;
+            showScreen('appScreen');
+            document.getElementById('userEmailDisplay').innerText = user.email;
+            loadHistory(); // Загрузить историю из БД
+        } else {
+            currentUser = null;
+            showScreen('loginScreen');
+        }
+    });
+
+    // --- ЛОГИКА КАЛЬКУЛЯТОРА И БД ---
+
+    window.calculateAndSave = async () => {
+        if (!currentUser) return;
+
+        const trans = parseFloat(document.getElementById('transport').value) || 0;
+        const elec = parseFloat(document.getElementById('electricity').value) || 0;
+        const food = parseInt(document.getElementById('food').value);
+
+        const co2Trans = trans * 0.2 * 12;
+        const co2Elec = elec * 0.5 * 12;
+        const total = Math.round(co2Trans + co2Elec + food);
+
+        // 1. Показать результат на экране
+        document.getElementById('resultArea').style.display = 'block';
+        document.getElementById('totalCo2').innerText = total;
+        
+        let level = total < 3000 ? "🌿 Эко-герой" : (total < 8000 ? "⚠️ Средний" : "🚨 Высокий");
+        document.getElementById('levelBadge').innerText = level;
+        document.getElementById('levelBadge').style.color = total < 3000 ? "green" : "red";
+
+        drawChart(co2Trans, co2Elec, food);
+
+        // 2. Сохранить в Базу Данных (Firestore)
+        try {
+            await addDoc(collection(db, "calculations"), {
+                uid: currentUser.uid,
+                total: total,
+                date: new Date().toISOString(),
+                details: { trans: Math.round(co2Trans), elec: Math.round(co2Elec), food: food }
+            });
+            loadHistory(); // Обновить список истории
+        } catch (e) {
+            console.error("Ошибка записи в БД: ", e);
+        }
+    };
+
+    // Загрузка истории из БД
+    async function loadHistory() {
+        if (!currentUser) return;
+        const list = document.getElementById('historyList');
+        list.innerHTML = '<div style="text-align:center;">Загрузка...</div>';
+
+        const q = query(collection(db, "calculations"), where("uid", "==", currentUser.uid), orderBy("date", "desc"));
+        const querySnapshot = await getDocs(q);
+
+        list.innerHTML = '';
+        if (querySnapshot.empty) {
+            list.innerHTML = '<div style="text-align:center; color:#999;">Пока нет расчетов</div>';
+            return;
+        }
+
+        querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            const date = new Date(data.date).toLocaleDateString();
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerHTML = `<span>📅 ${date}</span> <b>${data.total} кг</b>`;
+            list.appendChild(item);
+        });
+    }
+
+    // График
+    function drawChart(t, e, f) {
+        const ctx = document.getElementById('myChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Транспорт', 'Электричество', 'Еда'],
+                datasets: [{ data: [t, e, f], backgroundColor: ['#0984e3', '#fdcb6e', '#d63031'] }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    // Переключение экранов
+    window.showScreen = (id) => {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    };
+</script>
+
+</body>
+</html>
